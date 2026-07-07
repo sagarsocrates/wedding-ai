@@ -2,7 +2,7 @@ package com.sagarsocrates.weddingai.guest.entity;
 
 import java.util.UUID;
 
-import com.sagarsocrates.weddingai.common.entity.BaseEntitiy;
+import com.sagarsocrates.weddingai.common.entity.BaseEntity;
 import com.sagarsocrates.weddingai.common.enums.GuestRelationship;
 import com.sagarsocrates.weddingai.common.enums.GuestSide;
 import com.sagarsocrates.weddingai.invitation.entity.Invitation;
@@ -27,7 +27,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(name = "guests")
-public class Guest extends BaseEntitiy {
+public class Guest extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "wedding_id", nullable = false)

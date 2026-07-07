@@ -1,6 +1,6 @@
 package com.sagarsocrates.weddingai.event.entity;
 
-import com.sagarsocrates.weddingai.common.entity.BaseEntitiy;
+import com.sagarsocrates.weddingai.common.entity.BaseEntity;
 import com.sagarsocrates.weddingai.common.enums.GuestSide;
 
 import jakarta.persistence.Column;
@@ -21,7 +21,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(name = "event_color_themes")
-public class EventColorTheme extends BaseEntitiy {
+public class EventColorTheme extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "event_id", nullable = false)
