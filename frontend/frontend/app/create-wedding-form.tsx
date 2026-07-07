@@ -20,8 +20,8 @@ const weddingFormSchema = z.object({
   slug: z
     .string()
     .trim()
-    .min(1, "Wedding slug is required.")
-    .max(100, "Wedding slug must be 100 characters or fewer.")
+    .min(1, "Wedding URL is required.")
+    .max(100, "Wedding URL must be 100 characters or fewer.")
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers, and hyphens only."),
 });
 
@@ -122,7 +122,7 @@ export default function CreateWeddingForm() {
         if (response.status === 409) {
           setError("slug", {
             type: "server",
-            message: payload?.message ?? "This wedding slug is already taken.",
+            message: payload?.message ?? "This wedding URL is already taken.",
           });
           return;
         }
@@ -187,7 +187,7 @@ export default function CreateWeddingForm() {
             <div className="mt-8 grid gap-4 sm:grid-cols-3">
               {[
                 ["Names", "Start with the couple details"],
-                ["Slug", "We generate it automatically"],
+                ["Wedding URL", "We generate it automatically"],
                 ["Next", "Continue when everything is valid"],
               ].map(([title, detail]) => (
                 <div
@@ -232,7 +232,7 @@ export default function CreateWeddingForm() {
               </div>
 
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-[#4a3d37]">Wedding slug</span>
+                <span className="mb-2 block text-sm font-medium text-[#4a3d37]">Wedding URL</span>
                 <input
                   type="text"
                   placeholder="sagar-krithika"
@@ -257,13 +257,13 @@ export default function CreateWeddingForm() {
               </label>
 
               <div className="rounded-[1.5rem] border border-[#eadbcc] bg-[#fff8f1] px-4 py-4 text-sm leading-6 text-[#6d5c53]">
-                <p className="font-medium text-[#4d4039]">Current slug preview</p>
+                <p className="font-medium text-[#4d4039]">Current Wedding URL</p>
                 <p className="mt-1 break-all text-base text-[#2f2623]">{slug || generatedSlug || "—"}</p>
               </div>
 
               <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm leading-6 text-[#705f55]">
-                  We will keep the slug in sync until you edit it manually.
+                  We will keep the URL in sync until you edit it manually.
                 </p>
 
                 <button
