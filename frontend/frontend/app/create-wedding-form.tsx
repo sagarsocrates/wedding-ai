@@ -33,7 +33,7 @@ const defaultValues: WeddingFormValues = {
   slug: "",
 };
 
-const slugAlreadyTaken = new Set(["reserved-wedding"]);
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 
 function normalizeSlugPart(value: string) {
   return value
@@ -95,26 +95,70 @@ export default function CreateWeddingForm() {
   }, [generatedSlug, setValue, slugEditedManually]);
 
   const onSubmit = handleSubmit(async (values) => {
-    await new Promise((resolve) => {
-      window.setTimeout(resolve, 900);
-    });
-
-    if (slugAlreadyTaken.has(values.slug)) {
-      setError("slug", {
-        type: "server",
-        message: "This wedding slug is already taken.",
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/weddings`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          brideName: values.brideName,
+          groomName: values.groomName,
+          slug: values.slug,
+        }),
       });
-      return;
+
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            message?: string;
+            errors?: Record<string, string>;
+            brideName?: string;
+            groomName?: string;
+            slug?: string;
+          }
+        | null;
+
+      if (!response.ok) {
+        if (response.status === 409) {
+          setError("slug", {
+            type: "server",
+            message: payload?.message ?? "This wedding slug is already taken.",
+          });
+          return;
+        }
+
+        if (response.status === 400 && payload?.errors) {
+          for (const [field, message] of Object.entries(payload.errors)) {
+            if (field === "brideName" || field === "groomName" || field === "slug") {
+              setError(field, {
+                type: "server",
+                message,
+              });
+            }
+          }
+
+          return;
+        }
+
+        throw new Error(payload?.message ?? "Failed to create wedding.");
+      }
+
+      const createdAt = new Date().toISOString();
+      const updatedAt = new Date().toISOString();
+      const queryParams = new URLSearchParams({
+        groomName: payload?.groomName ?? values.groomName,
+        brideName: payload?.brideName ?? values.brideName,
+        createdAt,
+        updatedAt,
+      });
+
+      router.push(`/wedding/${payload?.slug ?? values.slug}?${queryParams.toString()}`);
+    } catch {
+      setError("root", {
+        type: "server",
+        message: "Unable to connect to the wedding service. Please try again.",
+      });
     }
-
-    const queryParams = new URLSearchParams({
-      groomName: values.groomName,
-      brideName: values.brideName,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    });
-
-    router.push(`/wedding/${values.slug}?${queryParams.toString()}`);
   });
 
   return (
@@ -241,6 +285,12 @@ export default function CreateWeddingForm() {
               {!isValid && !isSubmitting ? (
                 <p className="text-sm text-[#8f6d58]">
                   Complete all required fields to continue.
+                </p>
+              ) : null}
+
+              {errors.root?.message ? (
+                <p className="rounded-[1.25rem] border border-[#e3c2bb] bg-[#fff4f2] px-4 py-3 text-sm text-[#a2534a]">
+                  {errors.root.message}
                 </p>
               ) : null}
             </form>
