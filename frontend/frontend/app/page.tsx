@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 export const metadata = {
-  title: "Wedding AI",
+  title: "SK Wedding Invite",
   description: "Begin your wedding journey.",
 };
 
@@ -67,7 +67,7 @@ export default function LandingPage() {
               <div className="relative overflow-hidden rounded-[2.5rem] border border-white/85 bg-white/55 p-3 shadow-[0_28px_100px_rgba(121,92,70,0.22)] backdrop-blur-xl">
                 <div className="relative aspect-[4/5] overflow-hidden rounded-[2rem] bg-[#efe7df]">
                   <Image
-                    src="/landing.jpg"
+                    src="/landing2.jpg"
                     alt="A couple portrait"
                     fill
                     priority

@@ -107,7 +107,14 @@ export default function CreateWeddingForm() {
       return;
     }
 
-    router.push("/events");
+    const queryParams = new URLSearchParams({
+      groomName: values.groomName,
+      brideName: values.brideName,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    router.push(`/wedding/${values.slug}?${queryParams.toString()}`);
   });
 
   return (
