@@ -110,12 +110,13 @@ export default function CreateWeddingForm() {
 
       const payload = (await response.json().catch(() => null)) as
         | {
+            id?: string;
             message?: string;
             errors?: Record<string, string>;
             brideName?: string;
             groomName?: string;
             slug?: string;
-          }
+            }
         | null;
 
       if (!response.ok) {
@@ -143,16 +144,19 @@ export default function CreateWeddingForm() {
         throw new Error(payload?.message ?? "Failed to create wedding.");
       }
 
-      const createdAt = new Date().toISOString();
-      const updatedAt = new Date().toISOString();
-      const queryParams = new URLSearchParams({
+    const createdAt = new Date().toISOString();
+    const updatedAt = new Date().toISOString();
+
+    const queryParams = new URLSearchParams({
+        id: payload?.id ?? "",
         groomName: payload?.groomName ?? values.groomName,
         brideName: payload?.brideName ?? values.brideName,
         createdAt,
         updatedAt,
-      });
-
-      router.push(`/wedding/${payload?.slug ?? values.slug}?${queryParams.toString()}`);
+    });
+    router.push(
+        `/wedding/${payload?.slug ?? values.slug}?${queryParams.toString()}`
+        );
     } catch {
       setError("root", {
         type: "server",

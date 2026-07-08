@@ -1,0 +1,51 @@
+Implement the "List Events" functionality for my Wedding AI project.
+
+Context:
+- Backend: Java Spring Boot
+- Frontend: Next.js App Router + React + TypeScript
+- Styling: Tailwind CSS
+- Database: JPA/Hibernate
+- Event creation (POST) is already implemented and working end-to-end.
+- After creating an event, it is persisted successfully in the database.
+- However, when I click "View Events" / "Manage Events", no events are displayed.
+
+Your task is to implement the complete Event Listing feature without breaking the existing Create Event functionality.
+
+Requirements:
+
+Backend:
+1. Implement GET /api/weddings/{weddingId}/events.
+2. Return all events for the wedding sorted by displayOrder ascending.
+3. Reuse the existing EventRepository, EventService, EventMapper and EventResponse DTO.
+4. Do not change the Event entity unless absolutely necessary.
+5. Follow the existing architecture and coding style used in the Wedding module.
+
+Frontend:
+1. Implement fetching events from the backend.
+2. Call GET /api/weddings/{weddingId}/events.
+3. Use the weddingId already available in the Wedding Dashboard.
+4. Display all events as expandable accordion cards.
+5. Initially show:
+   - Event Name
+   - Event Type
+   - Date
+   - Venue
+6. Expanding a card should show:
+   - Description
+   - Dress Code
+   - Venue Address
+   - Google Maps URL
+7. If there are no events, show a friendly empty state with an "Add Event" button.
+8. Show loading and error states.
+9. After successfully creating an event, refresh the event list automatically without requiring a page refresh.
+
+Constraints:
+- Reuse existing components where possible.
+- Keep business logic inside the Service layer.
+- Keep Controllers thin.
+- Do not introduce Redux, Zustand or any unnecessary libraries.
+- Follow the current project structure.
+- Do not refactor unrelated files.
+- Keep the implementation clean and production-ready.
+
+At the end, explain every file you changed and why.

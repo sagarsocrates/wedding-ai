@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -36,12 +36,27 @@ type WeddingDetailsFormValues = z.infer<typeof weddingDetailsSchema>;
 
 type WeddingDetailsClientProps = {
   wedding: {
+    id: string;
     slug: string;
     groomName: string;
     brideName: string;
     createdAt: string;
     updatedAt: string;
   };
+};
+
+type EventResponse = {
+  id: string;
+  name: string;
+  eventType: (typeof eventTypeOptions)[number]["value"];
+  startDateTime: string;
+  endDateTime?: string | null;
+  venueName: string;
+  venueAddress?: string | null;
+  googleMapsUrl?: string | null;
+  description?: string | null;
+  dressCode?: string | null;
+  displayOrder: number;
 };
 
 const defaultValues: WeddingDetailsFormValues = {
@@ -58,6 +73,10 @@ const defaultValues: WeddingDetailsFormValues = {
   secondaryColor: "",
   accentColor: "",
 };
+
+
+const apiBaseUrl =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080";
 
 function SectionLabel({ title, description }: { title: string; description: string }) {
   return (
@@ -87,6 +106,75 @@ function StatChip({ label, value }: { label: string; value: string }) {
 
 function IconBubble({ children }: { children: ReactNode }) {
   return <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f2e4d7] text-[#2f2623]">{children}</div>;
+}
+
+function formatEventDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date unavailable";
+  }
+
+  return new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function getEventTypeLabel(value: EventResponse["eventType"]) {
+  return eventTypeOptions.find((option) => option.value === value)?.label ?? value;
+}
+
+function DetailItem({ label, value }: { label: string; value?: string | null }) {
+  return (
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#94725d]">{label}</p>
+      <p className="mt-1 break-words text-sm leading-6 text-[#3f332e]">{value?.trim() || "Not added"}</p>
+    </div>
+  );
+}
+
+function EventAccordionCard({ event }: { event: EventResponse }) {
+  return (
+    <details className="group rounded-[1.5rem] border border-[#eadbcc] bg-white/80 p-5 shadow-[0_12px_36px_rgba(121,92,70,0.08)]">
+      <summary className="flex cursor-pointer list-none flex-col gap-4 marker:hidden sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <p className="font-display text-2xl leading-tight text-[#2b211e]">{event.name}</p>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#8f6e59]">
+            <span className="rounded-full border border-[#e5d3c4] bg-[#fff8f1] px-3 py-1">{getEventTypeLabel(event.eventType)}</span>
+            <span className="rounded-full border border-[#e5d3c4] bg-[#fff8f1] px-3 py-1">{formatEventDate(event.startDateTime)}</span>
+          </div>
+          <p className="mt-3 text-sm leading-6 text-[#62534c]">{event.venueName}</p>
+        </div>
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#dccdc0] bg-white text-[#4a3d37] transition group-open:rotate-180">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </span>
+      </summary>
+
+      <div className="mt-5 grid gap-4 border-t border-[#eadbcc] pt-5 md:grid-cols-2">
+        <DetailItem label="Description" value={event.description} />
+        <DetailItem label="Dress Code" value={event.dressCode} />
+        <DetailItem label="Venue Address" value={event.venueAddress} />
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#94725d]">Google Maps URL</p>
+          {event.googleMapsUrl?.trim() ? (
+            <a
+              href={event.googleMapsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-1 block break-all text-sm leading-6 text-[#7b4f38] underline decoration-[#c9a58d] underline-offset-4 hover:text-[#4d3325]"
+            >
+              {event.googleMapsUrl}
+            </a>
+          ) : (
+            <p className="mt-1 text-sm leading-6 text-[#3f332e]">Not added</p>
+          )}
+        </div>
+      </div>
+    </details>
+  );
 }
 
 function CalendarIcon() {
@@ -161,18 +249,64 @@ function GlobeIcon() {
 
 export default function WeddingDetailsClient({ wedding }: WeddingDetailsClientProps) {
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [saveMessageType, setSaveMessageType] = useState<"success" | "error">("success");
+  const [events, setEvents] = useState<EventResponse[]>([]);
+  const [isLoadingEvents, setIsLoadingEvents] = useState(true);
+  const [eventsError, setEventsError] = useState<string | null>(null);
+  const eventFormRef = useRef<HTMLDivElement | null>(null);
 
   const counts = useMemo(
     () => [
-      { label: "Total Events", value: "1 draft" },
+      { label: "Total Events", value: events.length.toString() },
       { label: "Total Guests", value: "0" },
       { label: "Invitations Generated", value: "0" },
       { label: "RSVP Accepted", value: "0" },
       { label: "Photos Uploaded", value: "0" },
       { label: "Website Status", value: "Draft" },
     ],
-    [],
+    [events.length],
   );
+
+  const fetchEvents = useCallback(async () => {
+    if (!wedding.id) {
+      setEvents([]);
+      setEventsError("Wedding id is missing. Create or reopen the wedding before managing events.");
+      setIsLoadingEvents(false);
+      return;
+    }
+
+    setIsLoadingEvents(true);
+    setEventsError(null);
+
+    try {
+      const response = await fetch(`${apiBaseUrl}/api/weddings/${wedding.id}/events`);
+      const payload = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(payload?.message ?? "Unable to load events.");
+      }
+
+      setEvents(Array.isArray(payload) ? payload : []);
+    } catch (error) {
+      setEventsError(error instanceof Error ? error.message : "Unable to load events.");
+    } finally {
+      setIsLoadingEvents(false);
+    }
+  }, [wedding.id]);
+
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void fetchEvents();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [fetchEvents]);
+
+  const scrollToEventForm = () => {
+    eventFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const {
     register,
@@ -186,12 +320,49 @@ export default function WeddingDetailsClient({ wedding }: WeddingDetailsClientPr
   });
 
   const onSubmit = handleSubmit(async (values) => {
-    await new Promise((resolve) => {
-      window.setTimeout(resolve, 700);
-    });
+    try {
+      const response = await fetch(
+        `${apiBaseUrl}/api/weddings/${wedding.id}/events`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: values.eventName,
+            eventType: values.eventType,
+            startDateTime: new Date(values.startDateTime).toISOString(),
+            endDateTime: values.endDateTime
+              ? new Date(values.endDateTime).toISOString()
+              : null,
+            venueName: values.venueName,
+            venueAddress: values.venueAddress,
+            googleMapsUrl: values.googleMapsUrl,
+            description: values.description,
+            dressCode: values.dressCode,
+          }),
+        }
+      );
 
-    setSavedMessage(`Saved ${values.eventName} for ${wedding.groomName} and ${wedding.brideName}.`);
-    reset(values);
+      const payload = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(payload?.message ?? "Unable to save event.");
+      }
+
+      setSaveMessageType("success");
+      setSavedMessage(`${values.eventName} created successfully.`);
+
+      reset(defaultValues);
+      await fetchEvents();
+    } catch (error) {
+      setSaveMessageType("error");
+      setSavedMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to save event."
+      );
+    }
   });
 
   return (
@@ -234,7 +405,10 @@ export default function WeddingDetailsClient({ wedding }: WeddingDetailsClientPr
             </div>
           </div>
 
-          <div className="rounded-[2.2rem] border border-white/80 bg-[rgba(255,252,248,0.96)] p-6 shadow-[0_24px_90px_rgba(121,92,70,0.14)] backdrop-blur md:p-8 lg:p-10">
+          <div
+            ref={eventFormRef}
+            className="rounded-[2.2rem] border border-white/80 bg-[rgba(255,252,248,0.96)] p-6 shadow-[0_24px_90px_rgba(121,92,70,0.14)] backdrop-blur md:p-8 lg:p-10"
+          >
             <SectionLabel
               title="Plan your first event"
               description="Add the event name, timings, venue, and theme details from the schema models."
@@ -385,7 +559,13 @@ export default function WeddingDetailsClient({ wedding }: WeddingDetailsClientPr
               </div>
 
               {savedMessage ? (
-                <p className="rounded-[1.25rem] border border-[#d9e4d4] bg-[#f4fbf0] px-4 py-3 text-sm text-[#4f7050]">
+                <p
+                  className={`rounded-[1.25rem] border px-4 py-3 text-sm ${
+                    saveMessageType === "success"
+                      ? "border-[#d9e4d4] bg-[#f4fbf0] text-[#4f7050]"
+                      : "border-[#e3c2bb] bg-[#fff4f2] text-[#a2534a]"
+                  }`}
+                >
                   {savedMessage}
                 </p>
               ) : null}
@@ -408,6 +588,64 @@ export default function WeddingDetailsClient({ wedding }: WeddingDetailsClientPr
           </div>
         </section>
 
+        <section
+          id="events"
+          className="rounded-[2.2rem] border border-white/80 bg-[rgba(255,252,248,0.96)] p-6 shadow-[0_24px_90px_rgba(121,92,70,0.14)] backdrop-blur md:p-8 lg:p-10"
+        >
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <SectionLabel
+              title="Events"
+              description="View and manage the events saved for this wedding."
+            />
+            <button
+              type="button"
+              onClick={scrollToEventForm}
+              className="inline-flex h-11 items-center justify-center rounded-full bg-[#2f2623] px-5 text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#41352f]"
+            >
+              Add Event
+            </button>
+          </div>
+
+          <div className="mt-6">
+            {isLoadingEvents ? (
+              <div className="rounded-[1.5rem] border border-[#eadbcc] bg-white/75 px-5 py-6 text-sm text-[#6f6057]">
+                Loading events...
+              </div>
+            ) : eventsError ? (
+              <div className="rounded-[1.5rem] border border-[#e3c2bb] bg-[#fff4f2] px-5 py-5">
+                <p className="text-sm font-medium text-[#a2534a]">{eventsError}</p>
+                <button
+                  type="button"
+                  onClick={() => void fetchEvents()}
+                  className="mt-4 inline-flex h-10 items-center justify-center rounded-full border border-[#d8b9b2] bg-white px-4 text-sm font-semibold text-[#7f413b] transition hover:bg-[#fff8f6]"
+                >
+                  Try Again
+                </button>
+              </div>
+            ) : events.length === 0 ? (
+              <div className="rounded-[1.5rem] border border-[#eadbcc] bg-[#fff8f1] px-5 py-8 text-center">
+                <p className="font-display text-2xl text-[#2b211e]">No events yet</p>
+                <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[#6f6057]">
+                  Add the first ceremony, celebration, or gathering and it will appear here.
+                </p>
+                <button
+                  type="button"
+                  onClick={scrollToEventForm}
+                  className="mt-5 inline-flex h-11 items-center justify-center rounded-full bg-[#2f2623] px-5 text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#41352f]"
+                >
+                  Add Event
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {events.map((event) => (
+                  <EventAccordionCard key={event.id} event={event} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
         <section className="grid gap-4 rounded-[2.2rem] border border-white/80 bg-white/55 p-6 shadow-[0_24px_90px_rgba(121,92,70,0.14)] backdrop-blur md:grid-cols-2 xl:grid-cols-3">
           <div className="space-y-3 rounded-[1.75rem] border border-white/70 bg-white/70 p-5 shadow-[0_12px_40px_rgba(121,92,70,0.08)]">
             <div className="flex items-start gap-4">
@@ -418,9 +656,9 @@ export default function WeddingDetailsClient({ wedding }: WeddingDetailsClientPr
               </div>
             </div>
             <StatChip label="Total Events" value={counts[0].value} />
-            <Link href={`/wedding/${wedding.slug}/events`} className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#2f2623] text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#41352f]">
+            <a href="#events" className="inline-flex h-11 w-full items-center justify-center rounded-full bg-[#2f2623] text-sm font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-[#41352f]">
               Manage Events
-            </Link>
+            </a>
           </div>
 
           <div className="space-y-3 rounded-[1.75rem] border border-white/70 bg-white/70 p-5 shadow-[0_12px_40px_rgba(121,92,70,0.08)]">

@@ -6,6 +6,7 @@ type WeddingPageProps = {
     slug: string;
   }>;
   searchParams: Promise<{
+    id?: string;
     brideName?: string;
     groomName?: string;
     createdAt?: string;
@@ -48,6 +49,7 @@ export default async function WeddingDetailsPage({
   return (
     <WeddingDetailsClient
       wedding={{
+        id: query.id ?? "",
         slug,
         groomName: query.groomName ?? "",
         brideName: query.brideName ?? "",

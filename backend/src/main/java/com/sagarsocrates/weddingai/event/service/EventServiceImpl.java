@@ -73,8 +73,14 @@ public class EventServiceImpl implements EventService {
 
     @Override
     public List<EventResponse> getEvents(UUID weddingId) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getEvents'");
+        weddingRepository.findById(weddingId)
+                .orElseThrow(() ->
+                        new RuntimeException("Wedding not found"));
+
+        return eventRepository.findByWeddingIdOrderByDisplayOrderAsc(weddingId)
+                .stream()
+                .map(eventMapper::toResponse)
+                .toList();
     }
 
     @Override
